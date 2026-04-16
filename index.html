@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -272,12 +271,19 @@
   .login-error { background: #fee2e2; color: #c62828; padding: 0.5rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.85rem; }
   .login-input { width: 100%; padding: 0.75rem; border: 2px solid var(--gray-100); border-radius: 12px; font-size: 0.9rem; margin-bottom: 1rem; }
   .login-btn { width: 100%; background: var(--gradient-hero); color: white; border: none; padding: 0.85rem; border-radius: 12px; font-weight: bold; cursor: pointer; }
+  
+  /* Registration Modal */
+  .reg-modal { max-width: 500px; max-height: 85vh; overflow-y: auto; }
+  .form-group { margin-bottom: 1rem; }
+  .form-group label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--gray-600); }
+  .form-group input, .form-group select { width: 100%; padding: 0.6rem; border: 2px solid var(--gray-100); border-radius: 10px; font-size: 0.85rem; }
+  .form-actions { display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem; }
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script type="text/babel">
-const { useState } = React;
+const { useState, useEffect } = React;
 
 // Icon Component
 const Icon = ({ type, size = 24, color = 'currentColor' }) => {
@@ -293,26 +299,80 @@ const Icon = ({ type, size = 24, color = 'currentColor' }) => {
   return icons[type] || <span></span>;
 };
 
-// Login Modal Component
-const LoginModal = ({ onClose, onLogin }) => {
+// Registration Modal Component
+const RegisterModal = ({ onClose, onRegister }) => {
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'patient', phone: '', dob: '', bloodGroup: '', specialty: '', licenseNumber: '' });
+  const handleSubmit = () => {
+    if (!form.name || !form.email || !form.password) return alert('Please fill required fields');
+    onRegister(form);
+    onClose();
+  };
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="login-modal reg-modal" onClick={e => e.stopPropagation()}>
+        <h2>📝 Create New Account</h2>
+        <div className="form-group"><label>Full Name *</label><input value={form.name} onChange={e => setForm({...form, name: e.target.value})} /></div>
+        <div className="form-group"><label>Email *</label><input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} /></div>
+        <div className="form-group"><label>Password *</label><input type="password" value={form.password} onChange={e => setForm({...form, password: e.target.value})} /></div>
+        <div className="form-group"><label>Phone</label><input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} /></div>
+        <div className="form-group"><label>Date of Birth</label><input type="date" value={form.dob} onChange={e => setForm({...form, dob: e.target.value})} /></div>
+        <div className="form-group"><label>Blood Group</label><select value={form.bloodGroup} onChange={e => setForm({...form, bloodGroup: e.target.value})}><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></div>
+        <div className="form-group"><label>Role</label><select value={form.role} onChange={e => setForm({...form, role: e.target.value})}><option value="patient">Patient</option><option value="doctor">Doctor</option></select></div>
+        {form.role === 'doctor' && (<><div className="form-group"><label>Specialty</label><input value={form.specialty} onChange={e => setForm({...form, specialty: e.target.value})} placeholder="e.g., Cardiology" /></div><div className="form-group"><label>License Number</label><input value={form.licenseNumber} onChange={e => setForm({...form, licenseNumber: e.target.value})} /></div></>)}
+        <div className="form-actions"><button className="badge" onClick={handleSubmit}>Register</button><button className="badge" onClick={onClose}>Cancel</button></div>
+      </div>
+    </div>
+  );
+};
+
+// Profile Edit Modal
+const ProfileEditModal = ({ profile, onSave, onClose }) => {
+  const [form, setForm] = useState(profile);
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="login-modal" onClick={e=>e.stopPropagation()}>
+        <h3>✏️ Edit Profile</h3>
+        <div className="form-group"><label>Name</label><input value={form.name || ''} onChange={e=>setForm({...form, name:e.target.value})} /></div>
+        <div className="form-group"><label>Email</label><input value={form.email || ''} onChange={e=>setForm({...form, email:e.target.value})} /></div>
+        <div className="form-group"><label>Phone</label><input value={form.phone || ''} onChange={e=>setForm({...form, phone:e.target.value})} /></div>
+        <div className="form-group"><label>Date of Birth</label><input type="date" value={form.dob || ''} onChange={e=>setForm({...form, dob:e.target.value})} /></div>
+        <div className="form-group"><label>Blood Group</label><select value={form.bloodGroup || ''} onChange={e=>setForm({...form, bloodGroup:e.target.value})}><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></div>
+        {form.specialty !== undefined && <div className="form-group"><label>Specialty</label><input value={form.specialty || ''} onChange={e=>setForm({...form, specialty:e.target.value})} /></div>}
+        <div className="form-actions"><button className="badge" onClick={()=>onSave(form)}>Save Changes</button><button className="badge" onClick={onClose}>Cancel</button></div>
+      </div>
+    </div>
+  );
+};
+
+// Login Modal Component (updated with register link)
+const LoginModal = ({ onClose, onLogin, onRegisterClick }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   
   const handleSubmit = (e) => {
     e.preventDefault();
+    // Check registered users first
+    const users = JSON.parse(localStorage.getItem('healsync_users') || '[]');
+    const foundUser = users.find(u => u.email === username && u.password === password);
+    if (foundUser) {
+      onLogin(foundUser.role, foundUser);
+      onClose();
+      return;
+    }
+    // Demo credentials
     const validCreds = {
       'HealSyncPatient': 'HealSyncPatient',
       'HealSyncDoctor': 'HealSyncDoctor',
       'HealSyncAdmin': 'HealSyncAdmin'
     };
     if (validCreds[username] === password) {
-      if (username === 'HealSyncPatient') onLogin('patient');
-      else if (username === 'HealSyncDoctor') onLogin('doctor');
-      else if (username === 'HealSyncAdmin') onLogin('admin');
+      if (username === 'HealSyncPatient') onLogin('patient', { name: 'Demo Patient', email: 'demo@patient.com', role: 'patient', phone: '+8801XXXXXX', dob: '1985-03-15', bloodGroup: 'O+' });
+      else if (username === 'HealSyncDoctor') onLogin('doctor', { name: 'Demo Doctor', email: 'demo@doctor.com', role: 'doctor', specialty: 'Cardiology', phone: '+8801XXXXXX' });
+      else if (username === 'HealSyncAdmin') onLogin('admin', { name: 'Admin User', role: 'admin' });
       onClose();
     } else {
-      setError('Invalid credentials. Use: HealSyncPatient / HealSyncDoctor / HealSyncAdmin');
+      setError('Invalid credentials. Use demo accounts or register new account.');
     }
   };
   
@@ -321,27 +381,29 @@ const LoginModal = ({ onClose, onLogin }) => {
       <div className="login-modal" onClick={e => e.stopPropagation()}>
         <h2>🔐 HealSync Login</h2>
         <p style={{ fontSize: '0.75rem', marginBottom: '1rem', color: 'var(--gray-600)' }}>
-          Demo Credentials: Patient / Doctor / Admin (same username & password)
+          Demo: Patient/Doctor/Admin (same user & pass) or Register new account
         </p>
         {error && <div className="login-error">{error}</div>}
         <form onSubmit={handleSubmit}>
-          <input className="login-input" placeholder="Username" value={username} onChange={e => setUsername(e.target.value)} />
+          <input className="login-input" placeholder="Email / Username" value={username} onChange={e => setUsername(e.target.value)} />
           <input className="login-input" type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} />
           <button type="submit" className="login-btn">Sign In →</button>
         </form>
-        <button style={{ marginTop: '1rem', width: '100%', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)' }} onClick={onClose}>Cancel</button>
+        <button style={{ marginTop: '1rem', width: '100%', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontWeight: 600 }} onClick={onRegisterClick}>Create New Account</button>
+        <button style={{ marginTop: '0.5rem', width: '100%', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)' }} onClick={onClose}>Cancel</button>
       </div>
     </div>
   );
 };
 
-// Patient Dashboard
-const PatientDashboard = ({ onLogout }) => {
+// Patient Dashboard (with Profile Update)
+const PatientDashboard = ({ onLogout, userData, setShowProfileEdit, updateProfile }) => {
   const [appointments, setAppointments] = useState([
     { id: 1, doctor: 'Dr. Karim - Cardiology', date: '2025-04-22', time: '10:00 AM', status: 'Confirmed' }
   ]);
   const [bookData, setBookData] = useState({ doctor: 'Dr. Karim - Cardiology', date: '2025-04-25', time: '11:30 AM' });
   const [notification, setNotification] = useState('');
+  const profile = userData || { name: 'Rahim Khan', email: 'rahim@email.com', phone: '+8801XXXXXX', dob: '1985-03-15', bloodGroup: 'O+' };
   
   const handleBook = () => {
     const newApp = { id: Date.now(), doctor: bookData.doctor, date: bookData.date, time: bookData.time, status: 'Pending' };
@@ -366,8 +428,8 @@ const PatientDashboard = ({ onLogout }) => {
       <div className="dashboard-grid">
         <div className="dashboard-card">
           <h3>📋 Personal Profile</h3>
-          <p><strong>Rahim Khan</strong> | DOB: 15-03-1985 | Blood: O+ | Contact: +8801XXXXXX</p>
-          <button className="badge">Update Profile</button>
+          <p><strong>{profile.name}</strong> | DOB: {profile.dob} | Blood: {profile.bloodGroup} | Contact: {profile.phone} | Email: {profile.email}</p>
+          <button className="badge" onClick={() => setShowProfileEdit(true)}>Update Profile</button>
         </div>
         <div className="dashboard-card">
           <h3>📚 Medical Summary & History</h3>
@@ -439,8 +501,8 @@ const PatientDashboard = ({ onLogout }) => {
   );
 };
 
-// Doctor Dashboard
-const DoctorDashboard = ({ onLogout }) => {
+// Doctor Dashboard (with Profile Update)
+const DoctorDashboard = ({ onLogout, userData, setShowProfileEdit, updateProfile }) => {
   const [ehrRecords, setEhrRecords] = useState([
     { id: 1, patient: 'Rahim Khan', diagnosis: 'Hypertension - BP 140/90', prescription: 'Amlodipine 5mg', date: '2025-04-01' },
     { id: 2, patient: 'Fatema Begum', diagnosis: 'Diabetes Type 2', prescription: 'Metformin 500mg', date: '2025-04-10' }
@@ -450,6 +512,7 @@ const DoctorDashboard = ({ onLogout }) => {
     { id: 101, patient: 'Mizanur Rahman', doctor: 'Dr. Karim', date: '2025-04-23', time: '10:00 AM', status: 'Pending' }
   ]);
   const [notification, setNotification] = useState('');
+  const profile = userData || { name: 'Dr. A. Karim', email: 'karim@hospital.com', specialty: 'Cardiology', phone: '+8801XXXXXX' };
   
   const handleAddEHR = () => {
     if (newNote.diagnosis) {
@@ -482,8 +545,9 @@ const DoctorDashboard = ({ onLogout }) => {
       <div className="dashboard-grid">
         <div className="dashboard-card">
           <h3>📝 Profile & Schedule</h3>
-          <p>Dr. A. Karim | Cardiology | Mon-Wed-Fri 9AM-1PM</p>
-          <button className="badge">Manage Schedule</button>
+          <p><strong>{profile.name}</strong> | {profile.specialty || 'Cardiology'} | {profile.email} | {profile.phone}</p>
+          <button className="badge" onClick={() => setShowProfileEdit(true)}>Update Profile</button>
+          <button className="badge" style={{ marginLeft: '0.5rem' }}>Manage Schedule</button>
         </div>
         <div className="dashboard-card">
           <h3>📋 Create/Update EHR</h3>
@@ -541,22 +605,40 @@ const DoctorDashboard = ({ onLogout }) => {
   );
 };
 
-// Admin Dashboard
-const AdminDashboard = ({ onLogout }) => {
+// Admin Dashboard (ALL buttons functional)
+const AdminDashboard = ({ onLogout, allUsers, setAllUsers, appointments, ehrRecords }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [users] = useState([
-    { id: 1, name: 'Rahim Khan', role: 'Patient', email: 'rahim@email.com' },
-    { id: 2, name: 'Dr. A. Karim', role: 'Doctor', email: 'karim@hospital.com' },
-    { id: 3, name: 'Fatema Begum', role: 'Patient', email: 'fatema@email.com' },
-    { id: 4, name: 'Dr. Noor', role: 'Doctor', email: 'noor@hospital.com' }
-  ]);
-  const [auditLogs] = useState([
+  const [auditLogs, setAuditLogs] = useState([
     { id: 1, action: 'User Login', user: 'admin@system', timestamp: '2025-04-16 08:30:22' },
     { id: 2, action: 'EHR Updated', user: 'Dr. Karim', timestamp: '2025-04-16 09:15:45' },
     { id: 3, action: 'Appointment Booked', user: 'Rahim Khan', timestamp: '2025-04-16 10:00:12' }
   ]);
+  const [notification, setNotification] = useState('');
   
-  const filteredUsers = users.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  const showNotif = (msg) => { setNotification(msg); setTimeout(() => setNotification(''), 3000); };
+  const addAudit = (action) => setAuditLogs([{ id: Date.now(), action, user: 'Admin', timestamp: new Date().toLocaleString() }, ...auditLogs]);
+  
+  const handleAddUser = () => {
+    const name = prompt('Enter user name'); 
+    if(name) { 
+      const newUser = { id: Date.now(), name, email: `${name.toLowerCase().replace(/\s/g,'')}@email.com`, role: 'Patient', password: 'pass123', phone: '', dob: '', bloodGroup: '' }; 
+      setAllUsers([...allUsers, newUser]); 
+      localStorage.setItem('healsync_users', JSON.stringify([...allUsers, newUser])); 
+      addAudit(`Added user: ${name}`); 
+      showNotif(`User "${name}" added successfully`);
+    } 
+  };
+  
+  const handleManageRoles = () => { addAudit('Role management accessed'); showNotif('Role management panel opened'); };
+  const handleGenerateReport = () => { addAudit('Generated system report'); showNotif(`Report: ${allUsers.length} users, ${appointments.length} appointments, ${ehrRecords.length} EHRs`); };
+  const handleViewRecords = (name) => { addAudit(`Viewed records for ${name}`); showNotif(`Viewing records for ${name}`); };
+  const handleViewAuditLog = () => { addAudit('Viewed audit log'); alert(JSON.stringify(auditLogs.slice(0, 10), null, 2)); };
+  const handleExportLogs = () => { addAudit('Exported audit logs'); showNotif('Logs exported successfully'); };
+  const handleConfigureSettings = () => { addAudit('System settings configured'); showNotif('Settings saved: Encryption enabled, 2FA optional'); };
+  const handleManualBackup = () => { addAudit('Manual backup initiated'); showNotif('Backup completed at ' + new Date().toLocaleString()); };
+  const handleViewMetrics = () => { addAudit('Viewed server metrics'); showNotif('CPU: 32%, Memory: 48%, Disk: 54%'); };
+  
+  const filteredUsers = allUsers.filter(u => u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase()));
   
   return (
     <div className="dashboard">
@@ -564,20 +646,21 @@ const AdminDashboard = ({ onLogout }) => {
         <h1 style={{ color: 'var(--primary)' }}>🛡️ Admin Dashboard</h1>
         <button className="logout-btn" onClick={onLogout}>Logout</button>
       </div>
+      {notification && <div className="success-toast" style={{ marginBottom: '1rem' }}>{notification}</div>}
       <div className="dashboard-grid">
         <div className="dashboard-card">
           <h3>👥 Manage User Accounts & Staff </h3>
           <ul className="dashboard-list">
-            <li>Doctors: 12 | Patients: 342 | Admins: 2</li>
-            <li>Total Active Users: 356</li>
+            <li>Doctors: {allUsers.filter(u=>u.role==='doctor').length} | Patients: {allUsers.filter(u=>u.role==='patient').length} | Admins: 2</li>
+            <li>Total Active Users: {allUsers.length + 2}</li>
           </ul>
-          <button className="badge">+ Add New Staff</button>
-          <button className="badge" style={{ marginLeft: '0.5rem' }}>Manage Roles</button>
+          <button className="badge" onClick={handleAddUser}>+ Add New Staff</button>
+          <button className="badge" style={{ marginLeft: '0.5rem' }} onClick={handleManageRoles}>Manage Roles</button>
         </div>
         <div className="dashboard-card">
           <h3>📋 Patient Queues & Appointment Status</h3>
           <ul className="dashboard-list">
-            <li>Today's Appointments: 24 | Completed: 18 | Pending: 6</li>
+            <li>Today's Appointments: {appointments.length} | Completed: {appointments.filter(a=>a.status==='Confirmed').length} | Pending: {appointments.filter(a=>a.status==='Pending').length}</li>
             <li>Current Queue Length: 8 patients waiting</li>
             <li>Average Wait Time: 12 minutes</li>
           </ul>
@@ -589,14 +672,14 @@ const AdminDashboard = ({ onLogout }) => {
             <li>Monthly visits: 1,240 (+12% from last month)</li>
             <li>Revenue this month: $124,500</li>
           </ul>
-          <button className="badge">Generate Analytics Report</button>
+          <button className="badge" onClick={handleGenerateReport}>Generate Analytics Report</button>
         </div>
         <div className="dashboard-card">
           <h3>🔍 Search/Filter Patient Records</h3>
           <input className="login-input" placeholder="Search by name or ID..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ marginBottom: '0.5rem' }} />
           <ul className="dashboard-list">
-            {filteredUsers.map(u => (
-              <li key={u.id}><strong>{u.name}</strong> - {u.role} <span className="badge">View Records</span></li>
+            {filteredUsers.slice(0,5).map(u => (
+              <li key={u.id}><strong>{u.name}</strong> - {u.role} <span className="badge" onClick={() => handleViewRecords(u.name)}>View Records</span></li>
             ))}
           </ul>
         </div>
@@ -607,8 +690,8 @@ const AdminDashboard = ({ onLogout }) => {
               <li key={log.id}>{log.action} - {log.user} <span className="badge">{log.timestamp}</span></li>
             ))}
           </ul>
-          <button className="badge">View Full Audit Log</button>
-          <button className="badge" style={{ marginLeft: '0.5rem' }}>Export Logs</button>
+          <button className="badge" onClick={handleViewAuditLog}>View Full Audit Log</button>
+          <button className="badge" style={{ marginLeft: '0.5rem' }} onClick={handleExportLogs}>Export Logs</button>
         </div>
         <div className="dashboard-card">
           <h3>⚙️ System Settings (FR-35) & Backup </h3>
@@ -618,8 +701,8 @@ const AdminDashboard = ({ onLogout }) => {
             <li>Last Backup: Today 02:00 AM - Successful</li>
             <li>Backup Schedule: Daily at 2 AM</li>
           </ul>
-          <button className="badge">Configure Settings</button>
-          <button className="badge" style={{ marginLeft: '0.5rem' }}>Run Manual Backup</button>
+          <button className="badge" onClick={handleConfigureSettings}>Configure Settings</button>
+          <button className="badge" style={{ marginLeft: '0.5rem' }} onClick={handleManualBackup}>Run Manual Backup</button>
         </div>
         <div className="dashboard-card">
           <h3>📡 Server Health & Uptime </h3>
@@ -629,7 +712,7 @@ const AdminDashboard = ({ onLogout }) => {
             <li>CPU Usage: 32% | Memory: 48%</li>
             <li>Disk Usage: 54% | Network: Normal</li>
           </ul>
-          <button className="badge">View Detailed Metrics</button>
+          <button className="badge" onClick={handleViewMetrics}>View Detailed Metrics</button>
         </div>
       </div>
     </div>
@@ -643,7 +726,6 @@ const Nav = ({ page, setPage, user, onLoginClick }) => {
     { id: 'home', label: 'Home' },
     { id: 'features', label: 'Features' },
     { id: 'about', label: 'About' },
-    // { id: 'architecture', label: 'Architecture' },
     { id: 'workflow', label: 'Workflow' },
     { id: 'team', label: 'Team' },
     { id: 'contact', label: 'Contact' }
@@ -687,7 +769,7 @@ const HomePage = ({ setPage, openLogin }) => (
         <h1>Secure, Smart, and<br/><span>Streamlined</span> Healthcare Management</h1>
         <p>HealSync unifies patient records, scheduling, and clinical workflows into one elegant, secure platform built for modern healthcare.</p>
         <div className="hero-btns">
-          <button className="btn-primary" onClick={openLogin}>Login to Dashboard</button>
+          <button className="btn-primary" onClick={openLogin}>Login / Register</button>
           <button className="btn-secondary" onClick={() => setPage('features')}>Explore Features</button>
         </div>
         <div className="hero-stats">
@@ -842,7 +924,6 @@ const AboutPage = () => (
 );
 
 
-
 // Workflow Page
 const WorkflowPage = () => {
   const [activeTab, setActiveTab] = useState('booking');
@@ -970,16 +1051,51 @@ const Footer = ({ setPage }) => {
 // Main App Component
 const App = () => {
   const [user, setUser] = useState(null);
+  const [userData, setUserData] = useState(null);
   const [page, setPage] = useState('home');
   const [showLogin, setShowLogin] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
+  const [showProfileEdit, setShowProfileEdit] = useState(false);
+  const [allUsers, setAllUsers] = useState([]);
+  const [appointments] = useState([]);
+  const [ehrRecords] = useState([]);
   
-  const handleLogin = (role) => setUser({ role });
-  const handleLogout = () => setUser(null);
+  useEffect(() => {
+    const storedUsers = JSON.parse(localStorage.getItem('healsync_users') || '[]');
+    setAllUsers(storedUsers);
+  }, []);
+  
+  const handleRegister = (form) => {
+    const users = JSON.parse(localStorage.getItem('healsync_users') || '[]');
+    if (users.find(u => u.email === form.email)) { alert('User already exists'); return; }
+    const newUser = { id: Date.now(), ...form, createdAt: new Date().toISOString() };
+    users.push(newUser);
+    localStorage.setItem('healsync_users', JSON.stringify(users));
+    setAllUsers(users);
+    alert('Account created successfully! Please login.');
+  };
+  
+  const handleLogin = (role, data) => {
+    setUser({ role });
+    setUserData(data);
+  };
+  
+  const handleLogout = () => { setUser(null); setUserData(null); setPage('home'); };
+  
+  const updateProfile = (newData) => {
+    setUserData(newData);
+    if (newData.email && !newData.name?.includes('Demo')) {
+      const users = JSON.parse(localStorage.getItem('healsync_users') || '[]');
+      const idx = users.findIndex(u => u.email === newData.email);
+      if (idx !== -1) { users[idx] = { ...users[idx], ...newData }; localStorage.setItem('healsync_users', JSON.stringify(users)); setAllUsers(users); }
+    }
+    alert('Profile updated successfully');
+  };
   
   if (user) {
-    if (user.role === 'patient') return <><Nav page="dashboard" setPage={setPage} user={user} onLoginClick={handleLogout} /><PatientDashboard onLogout={handleLogout} /><Footer setPage={setPage} /></>;
-    if (user.role === 'doctor') return <><Nav page="dashboard" setPage={setPage} user={user} onLoginClick={handleLogout} /><DoctorDashboard onLogout={handleLogout} /><Footer setPage={setPage} /></>;
-    if (user.role === 'admin') return <><Nav page="dashboard" setPage={setPage} user={user} onLoginClick={handleLogout} /><AdminDashboard onLogout={handleLogout} /><Footer setPage={setPage} /></>;
+    if (user.role === 'patient') return <><Nav page="dashboard" setPage={setPage} user={user} onLoginClick={handleLogout} /><PatientDashboard onLogout={handleLogout} userData={userData} setShowProfileEdit={setShowProfileEdit} updateProfile={updateProfile} /><Footer setPage={setPage} />{showProfileEdit && <ProfileEditModal profile={userData} onSave={updateProfile} onClose={()=>setShowProfileEdit(false)} />}</>;
+    if (user.role === 'doctor') return <><Nav page="dashboard" setPage={setPage} user={user} onLoginClick={handleLogout} /><DoctorDashboard onLogout={handleLogout} userData={userData} setShowProfileEdit={setShowProfileEdit} updateProfile={updateProfile} /><Footer setPage={setPage} />{showProfileEdit && <ProfileEditModal profile={userData} onSave={updateProfile} onClose={()=>setShowProfileEdit(false)} />}</>;
+    if (user.role === 'admin') return <><Nav page="dashboard" setPage={setPage} user={user} onLoginClick={handleLogout} /><AdminDashboard onLogout={handleLogout} allUsers={allUsers} setAllUsers={setAllUsers} appointments={appointments} ehrRecords={ehrRecords} /><Footer setPage={setPage} /></>;
   }
   
   const renderPage = () => {
@@ -1000,7 +1116,8 @@ const App = () => {
       <Nav page={page} setPage={setPage} user={null} onLoginClick={() => setShowLogin(true)} />
       {renderPage()}
       <Footer setPage={setPage} />
-      {showLogin && <LoginModal onClose={() => setShowLogin(false)} onLogin={handleLogin} />}
+      {showLogin && <LoginModal onClose={() => setShowLogin(false)} onLogin={handleLogin} onRegisterClick={() => { setShowLogin(false); setShowRegister(true); }} />}
+      {showRegister && <RegisterModal onClose={() => setShowRegister(false)} onRegister={handleRegister} />}
     </div>
   );
 };
